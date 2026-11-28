@@ -24,7 +24,7 @@ jobs:
       - name: Check out Flisk for its scoreboard
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          repository: flisk-sh/flisk
+          repository: flisk-sh/flisk-cli
           path: flisk
           persist-credentials: false
       - name: Check out GEL for the five-second test
@@ -52,8 +52,8 @@ jobs:
           org: flisk-sh
           cname: cilytics.flisk.si
           scores-file: scores.json
-          scores-repo: flisk-sh/flisk
-          scores-url: https://github.com/flisk-sh/flisk/blob/main/scripts/scores/{id}.mjs
+          scores-repo: flisk-sh/flisk-cli
+          scores-url: https://github.com/flisk-sh/flisk-cli/blob/main/scripts/scores/{id}.mjs
       - name: GEL to Cilytics end-to-end (planted findings in flisk-sh/gel-e2e)
         run: node scripts/e2e-gel.mjs cilytics-out/data.json gel-e2e
 
