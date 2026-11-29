@@ -27,5 +27,40 @@
     "evidence": "docs/north-star/README.md",
     "max_age_days": 30,
     "measure": "node scripts/measure-north-star.mjs"
+  },
+  "brief": {
+    "what": {
+      "answer": "shows which CI workflows are red, flaky or slow across a GitHub org",
+      "metric": "share of CI runs failing",
+      "target": 5.8,
+      "better": "lower"
+    },
+    "who": {
+      "answer": "engineering leads and maintainers of a GitHub org or user account",
+      "metric": "GitHub stars",
+      "target": 25
+    },
+    "why": {
+      "answer": "red and flaky workflows go unseen until someone is blocked by one",
+      "metric": "red workflows right now",
+      "target": 5,
+      "better": "lower"
+    },
+    "how": {
+      "answer": "reads the GitHub API each hour and publishes a static page, with no model or server",
+      "metric": "CI runs analysed per snapshot",
+      "target": 1000
+    },
+    "where": {
+      "answer": "live at cilytics.flisk.si and as a GitHub Action in your own repository",
+      "metric": "forks of the repository",
+      "target": 5
+    },
+    "when": {
+      "answer": "every hour, and each time someone asks whether CI is healthy",
+      "metric": "hours since the newest snapshot",
+      "target": 2,
+      "better": "lower"
+    }
   }
 }

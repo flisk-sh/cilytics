@@ -1,0 +1,8 @@
+{
+ "value": 7.6,
+ "baseline": 11.6,
+ "unit": "% of CI runs failing",
+ "runs": 4473,
+ "generatedAt": "2026-11-24T23:19:22.196Z",
+ "measuredAt": "2026-11-29T20:43:38.448Z"
+}

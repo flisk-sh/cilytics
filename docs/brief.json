@@ -1,0 +1,38 @@
+{
+  "what": {
+    "value": 7.6,
+    "unit": "% of CI runs failing",
+    "measuredAt": "2026-11-29",
+    "source": "docs/north-star/result.json"
+  },
+  "who": {
+    "value": 1,
+    "unit": "GitHub stars (the only count of users the repo can read)",
+    "measuredAt": "2026-11-29",
+    "source": "https://api.github.com/repos/flisk-sh/cilytics"
+  },
+  "why": {
+    "value": 17,
+    "unit": "red workflows on the live dashboard",
+    "measuredAt": "2026-11-24",
+    "source": "https://cilytics.flisk.si/data.json"
+  },
+  "how": {
+    "value": 4473,
+    "unit": "CI runs analysed in the latest snapshot",
+    "measuredAt": "2026-11-24",
+    "source": "https://cilytics.flisk.si/data.json"
+  },
+  "where": {
+    "value": 1,
+    "unit": "forks (own copies of the dashboard)",
+    "measuredAt": "2026-11-29",
+    "source": "https://api.github.com/repos/flisk-sh/cilytics"
+  },
+  "when": {
+    "value": 117.4,
+    "unit": "hours since the newest snapshot",
+    "measuredAt": "2026-11-29",
+    "source": "https://cilytics.flisk.si/data.json"
+  }
+}
