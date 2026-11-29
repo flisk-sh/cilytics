@@ -14,6 +14,8 @@
     "release-integrity": "block",
     "tests-with-change": "block"
   },
+  "status": "production",
+  "owner": "@odykyi",
   "north_star": {
     "metric": "share of CI runs that fail across flisk-sh repositories (last 100 runs of each)",
     "baseline": "the first hourly snapshot, 2026-11-16, with 11.6% of runs failing",
