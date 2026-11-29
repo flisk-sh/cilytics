@@ -158,6 +158,25 @@ footer a{color:var(--dim)}
 @media (max-width:900px){.app{grid-template-columns:1fr}main{border-right:0}aside{position:static;max-height:none;border-top:1px solid var(--line)}.hd{gap:12px;padding:0 16px}.hd .sw{display:none}}
 @media (max-width:600px){.intro,.chart,footer{padding-left:16px;padding-right:16px}.intro h1{font-size:24px}.intro p{font-size:14px}.pops{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}.pops::-webkit-scrollbar{display:none}.pops a,.pops small{flex:none}.pick{flex-wrap:wrap}aside{padding-left:16px;padding-right:16px}.tools{gap:0}
   .row{grid-template-columns:minmax(0,1fr) 92px 64px;gap:8px}.row .opt{display:none}.srow{grid-template-columns:minmax(0,1fr) 64px}.nrow{grid-template-columns:minmax(0,1fr) 100px}.srow .opt,.nrow .opt{display:none}.lrow{grid-template-columns:minmax(0,1fr) 48px 48px}.lrow .opt{display:none}}
+.pick{--accent:var(--green);--accent-2:var(--blue);--accent-3:var(--amber);--surface:var(--panel);--radius:0}
+/* next-cta: the one thing a visitor most likely does next gets a spinning border (GEL guard: next-cta). */
+@property --next-cta-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.pick input.next-cta {
+  --next-cta-1: var(--accent, currentColor);
+  --next-cta-2: var(--accent-2, var(--next-cta-1));
+  --next-cta-3: var(--accent-3, var(--next-cta-2));
+  --next-cta-fill: var(--surface, Canvas);
+  border: 2px solid transparent;
+  border-radius: var(--radius, 8px);
+  background:
+    linear-gradient(var(--next-cta-fill), var(--next-cta-fill)) padding-box,
+    conic-gradient(from var(--next-cta-angle), var(--next-cta-1), var(--next-cta-2), var(--next-cta-3), var(--next-cta-1)) border-box;
+  animation: next-cta-spin 3s linear infinite;
+}
+@keyframes next-cta-spin { to { --next-cta-angle: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .pick input.next-cta { animation: none; }
+}
 </style>
 <script>/* the Flisk bar, only on the hosted *.flisk.si site: the action ships this page to other orgs, who get no Flisk chrome */if(/\.flisk\.si$/.test(location.hostname)){var b=document.createElement("script");b.src="https://flisk.si/assets/bar.js";b.defer=true;b.setAttribute("data-product","Cilytics");b.setAttribute("data-icon","cilytics");b.setAttribute("data-accent","#4ade80");b.setAttribute("data-text","Your CI health across every repo in one dashboard.");document.head.appendChild(b);var a=document.createElement("script");a.src="https://flisk.sh/a.js";a.defer=true;a.setAttribute("data-domain","cilytics.flisk.si");document.head.appendChild(a)}</script>
 </head>
@@ -189,7 +208,7 @@ footer a{color:var(--dim)}
       <h1><span id="h1sub">Is your CI healthy? Scan any GitHub repo.</span></h1>
       <p id="intro">Paste a public GitHub repo and see in seconds what is failing, what is flaky or slow, and a 0 to 100 health score. No account.</p>
       <form class="pick" id="pick" autocomplete="off">
-        <input id="pick-in" name="repo" list="pick-list" placeholder="owner/name or a github.com link" aria-label="GitHub repository" spellcheck="false">
+        <input id="pick-in" class="next-cta" data-next-cta name="repo" list="pick-list" placeholder="owner/name or a github.com link" aria-label="GitHub repository" spellcheck="false">
         <datalist id="pick-list"></datalist>
         <button type="submit">Scan</button>
         <a href="https://ranker.flisk.si/" title="Ranker lists the repos worth scanning">Find repos on Ranker ↗</a>

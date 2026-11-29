@@ -1,0 +1,21 @@
+{
+ "measuredAt": "2026-11-29T20:21:28.648Z",
+ "entries": [
+  {
+   "page": "https://cilytics.flisk.si/",
+   "width": 375,
+   "height": 667,
+   "top": 260.59375,
+   "bottom": 294.59375,
+   "tag": "input"
+  },
+  {
+   "page": "https://cilytics.flisk.si/",
+   "width": 320,
+   "height": 568,
+   "top": 260.59375,
+   "bottom": 294.59375,
+   "tag": "input"
+  }
+ ]
+}
