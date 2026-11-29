@@ -369,3 +369,30 @@ test("the north star ratio reads right: more failures is worse, fewer is better,
 	assert.ok(ratio(91.8) > 1 && ratio(91.8) < 2, "today is better than the baseline but short of the 2x target");
 	assert.ok(ratio(94.2) >= 2, "failures halved meets the target");
 });
+
+test("collect skips a repo GitHub blocks (403) instead of failing the whole run, and still fails on a real error", async () => {
+	const real = globalThis.fetch, warn = console.warn, warned = [];
+	console.warn = (m) => warned.push(m);
+	const repo = (name) => ({ name, html_url: `https://github.com/acme/${name}`, default_branch: "main", pushed_at: new Date().toISOString(), stargazers_count: 1, archived: false, fork: false });
+	const stub = (blocked) => async (url) => {
+		const path = String(url).replace("https://api.github.com", "");
+		const json = (b, status = 200) => new Response(JSON.stringify(b), { status });
+		if (path === "/users/acme") return json({ type: "Organization" });
+		if (path.includes("/repos?") && path.includes("page=1")) return json([repo("blocked"), repo("fine")]);
+		if (path.includes("/repos/acme/blocked/")) return json({}, blocked);
+		if (path.includes("/actions/runs?")) return json({ workflow_runs: [] });
+		if (path.includes("/contents/")) return json([{ name: "AGENTS.md" }]);
+		return json([]);
+	};
+	try {
+		globalThis.fetch = stub(403);
+		const data = await collect(Date.now(), "acme", Infinity);
+		assert.deepEqual(data.repos.map((r) => r.name), ["fine"]);
+		assert.match(warned.join("\n"), /skipping acme\/blocked.*HTTP 403/);
+		globalThis.fetch = stub(401);
+		await assert.rejects(collect(Date.now(), "acme", Infinity), /HTTP 401/);
+	} finally {
+		globalThis.fetch = real;
+		console.warn = warn;
+	}
+});

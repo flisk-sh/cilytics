@@ -22,6 +22,8 @@ export const resolveOrg = (env = process.env) => env.CILYTICS_ORG || env.GITHUB_
 export const reposPath = (type, name) => (type === "User" ? `/users/${name}/repos?type=owner&sort=pushed` : `/orgs/${name}/repos?type=public&sort=pushed`);
 // Pure: a status worth another try (a GitHub 5xx or a network blip), not a real answer like 404 or 403.
 export const retryable = (status) => status == null || status >= 500;
+// A repo GitHub answers 403 (blocked or no access), 404 (gone or private) or 451 (legal) for is skipped, not fatal: one blocked repo must not stop the whole collection.
+export const unreachable = (err) => [403, 404, 451].includes(err?.status);
 export async function gh(path, tries = 4, wait = 1000) {
 	for (let n = 1; ; n++) {
 		let res = null;
@@ -35,7 +37,7 @@ export async function gh(path, tries = 4, wait = 1000) {
 			});
 		} catch {}
 		if (res?.ok) return res.json();
-		if (n >= tries || !retryable(res?.status)) throw new Error(`${path}: HTTP ${res?.status ?? "network error"}`);
+		if (n >= tries || !retryable(res?.status)) throw Object.assign(new Error(`${path}: HTTP ${res?.status ?? "network error"}`), { status: res?.status });
 		await new Promise((r) => setTimeout(r, wait * 2 ** n));
 	}
 }
@@ -131,9 +133,14 @@ export async function collect(now, org = resolveOrg(), maxRepos = Number(process
 	const active = all.filter((r) => !r.archived && !r.fork && Date.parse(r.pushed_at) >= cutoff).slice(0, maxRepos);
 	const repos = [], allRuns = [], allPulls = [];
 	for (const r of active) {
-		const runs = (
-			await gh(`/repos/${org}/${r.name}/actions/runs?branch=${encodeURIComponent(r.default_branch)}&per_page=100&exclude_pull_requests=true`)
-		).workflow_runs;
+		let runs;
+		try {
+			runs = (await gh(`/repos/${org}/${r.name}/actions/runs?branch=${encodeURIComponent(r.default_branch)}&per_page=100&exclude_pull_requests=true`)).workflow_runs;
+		} catch (err) {
+			if (!unreachable(err)) throw err;
+			console.warn(`skipping ${org}/${r.name}: ${err.message}`);
+			continue;
+		}
 		const prs = await ghAll(`/repos/${org}/${r.name}/pulls?state=open`);
 		// One page of recently closed pull requests is enough for a 30-day window in all but the busiest repos.
 		const pulls = await gh(`/repos/${org}/${r.name}/pulls?state=closed&sort=updated&direction=desc&per_page=100`);
