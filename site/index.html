@@ -15,6 +15,11 @@
 <meta name="twitter:title" content="Cilytics · Is your CI healthy? Scan any GitHub repo">
 <meta name="twitter:description" content="Hourly CI health for every active repository of a GitHub org or user: pass rate, red, flaky and slow workflows, GEL guards and AI-SDLC flags. From the GitHub API only, no model, no account.">
 <meta name="twitter:image" content="https://cilytics.flisk.si/social.png">
+<script>
+// The same index.html is published to every user's GitHub Pages by the action. The tags above name the hosted site,
+// so a user's page would advertise itself as cilytics.flisk.si; point them at the address the page is actually served from.
+(function(){var h=location.hostname;if(h==="cilytics.flisk.si"||!h)return;var u=location.origin+location.pathname.replace(/index\.html$/,"");var q=function(s){return document.querySelector(s)};var c=q('link[rel="canonical"]');if(c)c.href=u;var o=q('meta[property="og:url"]');if(o)o.content=u;for(var i=0;i<2;i++){var m=q(i?'meta[name="twitter:image"]':'meta[property="og:image"]');if(m)m.content=u+"social.png"}})();
+</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
@@ -816,8 +821,8 @@ footer a{color:var(--dim)}
   // featured-scores.json (written hourly next to data.json) adds each repo's OSS score and GEL guards.
   const FEATURED = ["vercel/next.js", "facebook/react", "microsoft/vscode", "denoland/deno", "oven-sh/bun", "astral-sh/ruff", "flisk-sh/flisk", "mattpocock/skills"];
   (async () => {
-    const list = await fetch("featured.json").then((r) => (r.ok ? r.json() : FEATURED)).catch(() => FEATURED);
-    const rows = new Map(await fetch("featured-scores.json").then((r) => (r.ok ? r.json() : { rows: [] })).then((j) => (j.rows || []).map((x) => [x.repo, x])).catch(() => []));
+    const list = await fetch(BASE + "featured.json").then((r) => (r.ok ? r.json() : FEATURED)).catch(() => FEATURED);
+    const rows = new Map(await fetch(BASE + "featured-scores.json").then((r) => (r.ok ? r.json() : { rows: [] })).then((j) => (j.rows || []).map((x) => [x.repo, x])).catch(() => []));
     for (const r of Array.isArray(list) ? list : FEATURED) {
       const a = document.createElement("a"), im = document.createElement("img"), f = rows.get(r);
       a.href = "?repo=" + r; a.title = "Scan " + r; im.src = "https://github.com/" + r.split("/")[0] + ".png?size=44"; im.alt = ""; im.width = im.height = 22; im.loading = "lazy";
@@ -884,7 +889,7 @@ footer a{color:var(--dim)}
   };
 
   // The hourly job keeps a full scan of each featured repo: shown at once, and used when GitHub's anonymous limit blocks a live scan.
-  const snapshotOf = (full) => fetch("featured-scans.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.scans && j.scans[full] ? j.scans[full] : null)).catch(() => null);
+  const snapshotOf = (full) => fetch(BASE + "featured-scans.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.scans && j.scans[full] ? j.scans[full] : null)).catch(() => null);
   if (REPO_Q) {
     scanMod().then(async (m) => {
       const full = m.parseRepo(REPO_Q); if (!full) throw new Error("not a GitHub repo: " + REPO_Q); $("pick-in").value = full;
@@ -898,7 +903,7 @@ footer a{color:var(--dim)}
   } else {
     fetch(DATA, { cache: "no-store" })
       .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-      .then((d) => fetch("sites.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((sj) => { st.sites = sj; return d; }))
+      .then((d) => fetch(BASE + "sites.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((sj) => { st.sites = sj; return d; }))
       .then((d) => {
         show(d, `Snapshot ${d.generatedAt.slice(0, 16).replace("T", " ")} UTC (${ago(d.generatedAt)}) · ${d.skipped} archived, forked or quiet repos left out`);
         return fetch(HIST, { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).catch(() => []).then((h) => { st.h = Array.isArray(h) ? h : []; trend(); });

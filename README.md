@@ -24,14 +24,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: flisk-sh/cilytics@<full commit SHA of the version you trust>
+      - uses: flisk-sh/cilytics@75214ef389f477f0b9d9fd5ab1a0a5aef7b02a20 # pin a commit you trust: github.com/flisk-sh/cilytics/commits/main
         with:
           org: your-org-or-username # optional, defaults to this repo's owner
 ```
 
-Each run replaces `data.json`, `history.json` and `index.html` on the `cilytics-data` branch with one new commit. Turn on GitHub Pages for that branch (Settings, Pages, Deploy from a branch) and the page is at `https://<owner>.github.io/<repo>/`. Any hosted copy of the page can also show your data with `?src=owner/repo[@branch]`, for example `https://cilytics.flisk.si/?src=your-org/ci-dashboard`.
+Each run replaces `data.json`, `history.json` and `index.html` on the `cilytics-data` branch with one new commit. The branch does not exist until the first run, so run the workflow once (Actions, Cilytics, Run workflow), then turn on GitHub Pages for `cilytics-data` (Settings, Pages, Deploy from a branch, `/ (root)`). The page is at `https://<owner>.github.io/<repo>/`. Any hosted copy of the page can also show your data with `?src=owner/repo[@branch]`, for example `https://cilytics.flisk.si/?src=your-org/ci-dashboard`.
 
-Pin the action to a commit SHA. The default token reads public repos only; pass a token with `repo` read access to include private repos.
+Pin the action to a commit SHA. The default token reads public repos only; pass a token with `repo` read access to include private repos. The same token also pushes the data branch, so it needs write access to the repo running the action.
 
 ### Inputs
 
@@ -45,6 +45,9 @@ Pin the action to a commit SHA. The default token reads public repos only; pass 
 | `scores-repo` | none | `owner/repo` the scores come from, shown beside the board |
 | `scores-url` | none | https link template for a row, `{id}` is replaced by the row id |
 | `cname` | none | custom Pages domain, written as a `CNAME` file on the data branch |
+| `ranked-file` | none | JSON array of `owner/name` repos to score too, one rotating window of 60 per run, the rest kept from the last run (published in `featured-scores.json`) |
+| `sites-file` | none | JSON array of website URLs for the five-second test, shown on the 5-second tab; needs `gel-dir` |
+| `gel-dir` | none | path of a checkout of flisk-sh/gel, whose five-second-test guard scores `sites-file` |
 | `publish` | `true` | `false` writes `./cilytics-out` only (dry run) |
 
 Run the collector by hand with `GITHUB_TOKEN=... CILYTICS_ORG=name bun scripts/collect.mjs --out data.json` (set `CILYTICS_MAX_REPOS` to cap it). Preview a local snapshot with `site/index.html?data=./data.json&history=./history.json`.
@@ -71,7 +74,7 @@ These come from the same last 100 runs and the last 100 closed pull requests of 
 
 Open the page with `?repo=owner/name` (or a GitHub link), or type one into the box under the title. Cilytics then scans that repo live in your browser from the GitHub API, with no token by default, so GitHub's anonymous limit of 60 requests an hour per address applies; a scan takes four to forty. When the limit is used up the page offers a field for your own GitHub token (no scopes needed): it lifts the limit to 5000 an hour, stays in your browser and goes only to api.github.com. The box suggests the repos listed on [Ranker](https://ranker.flisk.si/). Only public repos can be scanned, and nothing is stored.
 
-A live scan also runs two GEL guards, `pinned-actions` and `workflow-permissions`, on the repo's workflow files. They are the real modules from flisk-sh/gel, imported from a commit pinned in `site/index.html` (`GEL_BASE`). The other three guards need a checkout or a pull request, so the page says so and points to `npx github:flisk-sh/gel run`.
+A live scan also runs two GEL guards, `pinned-actions` and `workflow-permissions`, on the repo's workflow files. They are the real modules from flisk-sh/gel, imported from a commit pinned in `site/index.html` (`GEL_BASE`). The other guards need a checkout or a pull request, so the page says so and points to `npx github:flisk-sh/gel run`.
 
 ## Develop
 
