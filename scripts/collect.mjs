@@ -266,19 +266,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 	}
 	if (values.featured && values["featured-out"]) {
 		const f = await collectFeatured(readJson(values.featured, []), Date.now());
+		// --ranked: a long list (Ranker's repos) scanned one rotating window per run, the rest kept from the previous run.
+		// Without this the input was parsed and silently ignored, and the action's Ranker step did nothing. The rows merge
+		// into the featured write below, so there is still one place that writes the file.
+		if (values.ranked) {
+			const list = readJson(values.ranked, []).filter((x) => typeof x === "string");
+			const prev = readJson(values["ranked-prev"], { rows: [] }).rows || [];
+			const ranked = await collectRanked(list, prev, Date.now());
+			const seen = new Set(f.rows.map((r) => r.repo));
+			f.rows.push(...ranked.filter((r) => !seen.has(r.repo)));
+		}
 		writeFileSync(values["featured-out"], `${JSON.stringify({ generatedAt: f.generatedAt, rows: f.rows })}\n`);
 		writeFileSync(values["featured-out"].replace(/featured-scores\.json$/, "featured-scans.json"), `${JSON.stringify({ generatedAt: f.generatedAt, scans: f.scans })}\n`);
-	}
-	// --ranked: a long list (Ranker's repos) scanned one rotating window per run, the rest kept from the previous run.
-	// Without this the input was parsed and silently ignored, and the action's Ranker step did nothing.
-	if (values.ranked && values["featured-out"]) {
-		const list = readJson(values.ranked, []).filter((x) => typeof x === "string");
-		const prev = readJson(values["ranked-prev"], { rows: [] }).rows || [];
-		const ranked = await collectRanked(list, prev, Date.now());
-		const out = readJson(values["featured-out"], { rows: [] });
-		const seen = new Set(out.rows.map((r) => r.repo));
-		out.rows.push(...ranked.filter((r) => !seen.has(r.repo)));
-		writeFileSync(values["featured-out"], `${JSON.stringify(out)}\n`);
 	}
 	const json = `${JSON.stringify(data, null, 1)}\n`;
 	if (values.out) writeFileSync(values.out, json);
