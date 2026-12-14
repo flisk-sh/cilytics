@@ -1,10 +1,10 @@
 {
- "value": 5.4,
+ "value": 4.5,
  "baseline": 11.6,
  "unit": "% of CI runs failing",
- "runs": 6961,
- "generatedAt": "2026-12-07T16:31:00.426Z",
- "measuredAt": "2026-12-07T17:17:27.425Z",
- "run": "https://github.com/flisk-sh/cilytics/actions/runs/47876914160",
- "commit": "33cb3b880655480eea4478b37af482c32fd9801b"
+ "runs": 7458,
+ "generatedAt": "2026-12-14T22:18:22.200Z",
+ "measuredAt": "2026-12-14T22:57:59.912Z",
+ "run": "https://github.com/flisk-sh/cilytics/actions/runs/49414292101",
+ "commit": "4a037fd24434d4b1bbd11a4ff521b7a217a6b40e"
 }
