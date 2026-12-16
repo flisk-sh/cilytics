@@ -34,11 +34,12 @@ async function isRateLimited(response) {
 	return /rate limit/i.test(body?.message ?? "");
 }
 
-export async function gh(path, tries = 4, wait = 1000) {
+export async function gh(path, tries = 4, wait = 1000, init = {}) {
 	for (let n = 1; ; n++) {
 		let res = null;
 		try {
 			res = await fetch(`https://api.github.com${path}`, {
+				...init,
 				headers: {
 					accept: "application/vnd.github+json",
 					"x-github-api-version": "2022-11-28",
@@ -131,6 +132,93 @@ export async function collectNorthStar(full, ref, rootNames, now, read = repoJso
 	return northStarFrom(cfg, result, now, { runs });
 }
 
+export const FLOW_DAYS = 30;
+export const STALE_DAYS = 7;
+
+// Pure: open pull requests nobody has touched for more than STALE_DAYS.
+export const staleCount = (pulls, now) => pulls.filter((p) => Date.parse(p.updated_at) < now - STALE_DAYS * 86400e3).length;
+
+// Pure: merged pull requests -> how many people merged one, and how many did so on two or more days. Bots are left out.
+// Members are not split from outsiders: a workflow token cannot see private org membership and would count them wrong.
+export function contributorCounts(pulls) {
+	const days = new Map();
+	for (const p of pulls) {
+		if (p.author?.__typename !== "User") continue;
+		days.set(p.author.login, (days.get(p.author.login) ?? new Set()).add(p.mergedAt.slice(0, 10)));
+	}
+	return { contributors: days.size, returningContributors: [...days.values()].filter((d) => d.size > 1).length };
+}
+
+// Pure: code search hits are files; one project can hold several.
+export const usedByCount = (items) => new Set(items.map((i) => i.repository.full_name)).size;
+
+async function graphql(query, variables) {
+	const res = await gh("/graphql", 4, 1000, { method: "POST", body: JSON.stringify({ query, variables }) });
+	if (res.errors?.length) throw new Error(`graphql: ${res.errors[0].message}`);
+	return res.data;
+}
+
+const MERGED_QUERY = "query($q:String!,$after:String){search(query:$q,type:ISSUE,first:100,after:$after){issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest{mergedAt author{login __typename}}}}}";
+const ISSUES_QUERY = "query($o:String!,$c:String!,$n:String!){opened:search(query:$o,type:ISSUE,first:1){issueCount} closed:search(query:$c,type:ISSUE,first:1){issueCount} open:search(query:$n,type:ISSUE,first:1){issueCount}}";
+const SEARCH_CAP = 1000; // GitHub returns at most this many results per search
+const stamp = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
+
+// Every pull request merged between two times. A window with more results than GitHub returns is split in half.
+async function mergedPulls(scope, from, to) {
+	const q = `${scope} is:pr is:merged merged:${stamp(from)}..${stamp(to)}`;
+	const out = [];
+	for (let after = null; ; ) {
+		const { search } = await graphql(MERGED_QUERY, { q, after });
+		if (search.issueCount > SEARCH_CAP && to - from > 2000) {
+			const mid = Math.floor((from + to) / 2000) * 1000;
+			return [...(await mergedPulls(scope, from, mid)), ...(await mergedPulls(scope, mid + 1000, to))];
+		}
+		out.push(...search.nodes);
+		if (!search.pageInfo.hasNextPage) return out;
+		after = search.pageInfo.endCursor;
+	}
+}
+
+async function issueCounts(scope, since) {
+	const d = await graphql(ISSUES_QUERY, { o: `${scope} is:issue created:>=${since}`, c: `${scope} is:issue closed:>=${since}`, n: `${scope} is:issue is:open` });
+	return { issuesOpened: d.opened.issueCount, issuesClosed: d.closed.issueCount, issuesOpen: d.open.issueCount };
+}
+
+async function usedBy(query) {
+	const items = [];
+	for (let page = 1; page <= SEARCH_CAP / 100; page++) {
+		const batch = (await gh(`/search/code?q=${encodeURIComponent(query)}&per_page=100&page=${page}`)).items;
+		items.push(...batch);
+		if (batch.length < 100) break;
+	}
+	return { usedBy: usedByCount(items) };
+}
+
+// Work waiting on people, and who the account reaches. Every search asks for public data only, because the snapshot is
+// published. These numbers are extra: one GitHub does not answer is null (a dash on the page) and never stops the snapshot.
+export async function collectFlow(org, stalePRs, now, usageQuery = process.env.CILYTICS_USAGE_QUERY) {
+	const scope = `user:${org} is:public archived:false`;
+	const since = now - FLOW_DAYS * 86400e3;
+	const or = async (label, read, fallback) => {
+		try {
+			return await read();
+		} catch (err) {
+			console.warn(`no ${label}: ${err.message}`);
+			return fallback;
+		}
+	};
+	const signedIn = Boolean(process.env.GITHUB_TOKEN); // GraphQL and code search both refuse anonymous callers
+	const noIssues = { issuesOpened: null, issuesClosed: null, issuesOpen: null }, noPeople = { contributors: null, returningContributors: null };
+	return {
+		days: FLOW_DAYS,
+		staleDays: STALE_DAYS,
+		stalePRs,
+		...(signedIn ? await or("issue counts", () => issueCounts(scope, stamp(since)), noIssues) : noIssues),
+		...(signedIn ? await or("contributor counts", async () => contributorCounts(await mergedPulls(scope, since, now)), noPeople) : noPeople),
+		...(signedIn && usageQuery ? await or("outside use", () => usedBy(usageQuery), { usedBy: null }) : { usedBy: null }),
+	};
+}
+
 async function collectGel(runs, org) {
 	const run = findGelRun(runs);
 	if (!run) return { installed: false };
@@ -147,6 +235,7 @@ export async function collect(now, org = resolveOrg(), maxRepos = Number(process
 	const all = await ghAll(reposPath(owner.type, org));
 	const active = all.filter((r) => !r.archived && !r.fork && Date.parse(r.pushed_at) >= cutoff).slice(0, maxRepos);
 	const repos = [], allRuns = [], allPulls = [];
+	let stalePRs = 0;
 	for (const r of active) {
 		let runs, prs, pulls;
 		try {
@@ -161,6 +250,7 @@ export async function collect(now, org = resolveOrg(), maxRepos = Number(process
 		}
 		allRuns.push(...runs);
 		allPulls.push(...pulls);
+		stalePRs += staleCount(prs, now);
 		let rootNames = [];
 		try {
 			rootNames = (await gh(`/repos/${org}/${r.name}/contents/?ref=${encodeURIComponent(r.default_branch)}`)).map((f) => f.name);
@@ -175,7 +265,7 @@ export async function collect(now, org = resolveOrg(), maxRepos = Number(process
 	}
 	repos.sort((a, b) => b.red - a.red || (a.passRate ?? 101) - (b.passRate ?? 101) || a.name.localeCompare(b.name));
 	const skipped = all.length - active.length;
-	return { org, ownerType: owner.type, generatedAt: new Date(now).toISOString(), activeDays: ACTIVE_DAYS, skipped, totals: totals(repos), delivery: deliveryMetrics({ runs: allRuns, pulls: allPulls, now }), repos };
+	return { org, ownerType: owner.type, generatedAt: new Date(now).toISOString(), activeDays: ACTIVE_DAYS, skipped, totals: totals(repos), delivery: deliveryMetrics({ runs: allRuns, pulls: allPulls, now }), flow: await collectFlow(org, stalePRs, now), repos };
 }
 
 // GEL's guards are plain modules with no imports, so they load from a pinned commit through a data: URL.
@@ -275,6 +365,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 			mergedPerDay: data.delivery?.mergedPerDay ?? null,
 			firstPassRate: data.delivery?.firstPassRate ?? null,
 			changeFailureRate: data.delivery?.changeFailureRate ?? null,
+			stalePRs: data.flow.stalePRs,
+			issuesOpen: data.flow.issuesOpen,
+			contributors: data.flow.contributors,
+			returningContributors: data.flow.returningContributors,
+			usedBy: data.flow.usedBy,
 			scoresFailing: data.scores ? data.scores.rows.filter((r) => ["fail", "error"].includes(r.status)).length : null,
 		});
 		writeFileSync(values.history, `${JSON.stringify(history.slice(-HISTORY_MAX))}\n`);

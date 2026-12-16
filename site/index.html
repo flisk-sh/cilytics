@@ -226,11 +226,12 @@ footer a{color:var(--dim)}
       <div class="focus" id="focus" hidden>Showing <b id="focus-name"></b><button class="ib" id="focus-x" title="Show every repo">×</button></div>
       <div class="kp" id="kp"></div>
       <div class="kp" id="kd" hidden></div>
+      <div class="kp" id="kf" hidden></div>
     </section>
 
     <section class="chart" id="trend">
       <div class="ch"><div><h2>Trend</h2><p id="trend-sub">One point per hourly snapshot, whole org.</p></div>
-        <div class="seg" id="trend-seg"><button data-v="passRate" class="on" aria-pressed="true">Pass rate</button><button data-v="red" aria-pressed="false">Red workflows</button><button data-v="flaky" aria-pressed="false">Flaky</button></div></div>
+        <div class="seg" id="trend-seg"><button data-v="passRate" class="on" aria-pressed="true">Pass rate</button><button data-v="red" aria-pressed="false">Red workflows</button><button data-v="flaky" aria-pressed="false">Flaky</button><button data-v="usedBy" aria-pressed="false">Used by</button><button data-v="contributors" aria-pressed="false">Contributors</button><button data-v="stalePRs" aria-pressed="false">Stale PRs</button><button data-v="issuesOpen" aria-pressed="false">Open issues</button></div></div>
       <div class="plot" id="c-trend"></div>
     </section>
     <section class="chart" id="red">
@@ -410,6 +411,23 @@ footer a{color:var(--dim)}
     for (const [v, l, c] of cells) { const x = el("div", c); x.append(el("b", "", String(v)), l); box.appendChild(x); }
   }
 
+  // Who the account reaches and what waits on people. Older snapshots and live scans have none.
+  function flow() {
+    const box = $("kf"), f = st.d.flow; box.textContent = ""; box.hidden = !f;
+    if (!f) return;
+    const n = (v) => v ?? "–", net = f.issuesOpened == null ? null : f.issuesOpened - f.issuesClosed;
+    const cells = [
+      [n(f.usedBy), "public projects outside the org using it", f.usedBy == null ? "" : f.usedBy ? "ok" : "warn"],
+      [n(f.contributors), `people with a merged PR in ${f.days} d`, ""],
+      [n(f.returningContributors), "of them merged on 2 or more days", ""],
+      [f.stalePRs, `open PRs untouched for ${f.staleDays} d`, f.stalePRs ? "warn" : "ok"],
+      [n(f.issuesOpen), "open issues", ""],
+      [net == null ? "–" : (net > 0 ? "+" : "") + net, net == null ? "issues opened minus closed" : `issues in ${f.days} d: ${f.issuesOpened} opened, ${f.issuesClosed} closed`, net == null ? "" : net > 0 ? "warn" : "ok"],
+    ];
+    for (const [v, l, c] of cells) { const x = el("div", c); x.append(el("b", "", String(v)), l); box.appendChild(x); }
+  }
+
+  const TREND_CAP = { passRate: "% of runs that passed, last 100 runs per repo", red: "workflows red on their default branch", flaky: "workflows that flipped pass/fail 3+ times", usedBy: "public projects outside the org using it", contributors: "people with a merged PR in the last 30 days", stalePRs: "open PRs untouched for 7 days", issuesOpen: "open issues" };
   function trend() {
     const box = $("c-trend"), key = st.trend;
     const pts = st.h.filter((p) => p[key] != null).map((p) => ({ t: Date.parse(p.at), v: p[key] }));
@@ -421,12 +439,12 @@ footer a{color:var(--dim)}
     const isPct = key === "passRate", lo = isPct ? Math.max(0, Math.floor(Math.min(...pts.map((p) => p.v)) / 10) * 10 - 10) : 0;
     const { step, top } = isPct ? { step: (100 - lo) / 4, top: 100 } : nice(Math.max(4, ...pts.map((p) => p.v)));
     const t0 = pts[0].t, t1 = pts.at(-1).t, x = (t) => L + ((t - t0) / (t1 - t0 || 1)) * (W - L - R), y = (v) => H - B - ((v - lo) / (top - lo)) * (H - B - T);
-    box.appendChild(el("div", "cap", isPct ? "% of runs that passed, last 100 runs per repo" : key === "red" ? "workflows red on their default branch" : "workflows that flipped pass/fail 3+ times"));
+    box.appendChild(el("div", "cap", TREND_CAP[key]));
     const s = svg(W, H);
     for (let v = lo; v <= top + 1e-9; v += step) { add(s, "line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "grid" }); add(s, "text", { x: L - 8, y: y(v) + 4, "text-anchor": "end", class: "tick" }, isPct ? Math.round(v) + "%" : Math.round(v)); }
     const fmtT = (t) => new Date(t).toISOString().slice(5, 16).replace("T", " ");
     [[t0, "start"], [t1, "end"]].forEach(([t, a]) => add(s, "text", { x: x(t), y: H - 6, "text-anchor": a, class: "tick" }, fmtT(t)));
-    const cls = key === "passRate" ? "green" : key === "red" ? "red" : "amber";
+    const cls = ["passRate", "usedBy", "contributors"].includes(key) ? "green" : key === "red" ? "red" : "amber";
     const line = pts.map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p.v).toFixed(1)).join(" ");
     add(s, "path", { d: `${line} L${x(t1).toFixed(1)} ${y(lo)} L${x(t0).toFixed(1)} ${y(lo)}Z`, class: "f-" + cls, "fill-opacity": 0.12 });
     add(s, "path", { d: line, fill: "none", class: "s-" + cls, "stroke-width": 2, "stroke-linejoin": "round" });
@@ -786,7 +804,7 @@ footer a{color:var(--dim)}
     if (!st.d.live && st.d.org && /\.flisk\.si$/.test(location.hostname)) { const m = ` · Example: the ${st.d.org} org, refreshed hourly.`; if (!$("stamp").textContent.includes(m)) $("stamp").textContent += m; }
     $("scores").hidden = !(st.d.scores && st.d.scores.rows.length);
     $("focus").hidden = !st.focus; $("focus-name").textContent = st.focus || "";
-    kpis(); delivery(); trend(); redNow(); perRepo(); flaky(); slow(); outcomes(); oss(); sdlc(); north(); gel(); five(); scores(); side();
+    kpis(); delivery(); flow(); trend(); redNow(); perRepo(); flaky(); slow(); outcomes(); oss(); sdlc(); north(); gel(); five(); scores(); side();
   }
 
   function noData(msg) {

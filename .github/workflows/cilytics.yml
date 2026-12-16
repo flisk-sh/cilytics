@@ -50,6 +50,8 @@ jobs:
           sites-file: sites.json
           gel-dir: gel
           org: flisk-sh
+          # every Flisk project has .flisk/project.json; the maintainer's own test repos do not count as use
+          usage-query: "filename:project.json path:.flisk -org:flisk-sh -user:odykyi"
           cname: cilytics.flisk.si
           scores-file: scores.json
           scores-repo: flisk-sh/flisk-cli

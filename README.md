@@ -48,6 +48,7 @@ Pin the action to a commit SHA. The default token reads public repos only; pass 
 | `ranked-file` | none | JSON array of `owner/name` repos to score too, one rotating window of 60 per run, the rest kept from the last run (published in `featured-scores.json`) |
 | `sites-file` | none | JSON array of website URLs for the five-second test, shown on the 5-second tab; needs `gel-dir` |
 | `gel-dir` | none | path of a checkout of flisk-sh/gel, whose five-second-test guard scores `sites-file` |
+| `usage-query` | none | GitHub code search that finds public projects using your product, for example `filename:acme.json -org:acme`; only the number of repos is published |
 | `publish` | `true` | `false` writes `./cilytics-out` only (dry run) |
 
 Run the collector by hand with `GITHUB_TOKEN=... CILYTICS_ORG=name bun scripts/collect.mjs --out data.json` (set `CILYTICS_MAX_REPOS` to cap it). Preview a local snapshot with `site/index.html?data=./data.json&history=./history.json`.
@@ -65,6 +66,15 @@ Delivery, over the last 30 days, for the whole account and per repo (`delivery` 
 - **Change failure rate**: share of default-branch commits with at least one red run.
 
 These come from the same last 100 runs and the last 100 closed pull requests of each repo, so a very busy repo shows only its most recent days. A number with nothing behind it is shown as a dash, never as zero.
+
+Flow, for the whole account (`flow` in data.json):
+
+- **Used by**: public repositories that match `usage-query`. It shows who has the product in a repo, not who runs it this week. GitHub's code search reads default branches and skips most forks.
+- **People with a merged PR** in the last 30 days, bots left out, and how many of them merged on two or more days. Org members are counted too: a workflow token cannot see private membership, so a split would be wrong.
+- **Stale PRs**: open pull requests with no activity for 7 days.
+- **Issues**: open now, and opened and closed in the last 30 days.
+
+These need a token and read public data only. Security alerts are left out on purpose: GitHub keeps them private and this page is public, so read them in your org's Security tab.
 
 If GitHub denies access to one repository’s workflow runs or pull requests, the collector logs and skips that repository. A GitHub rate limit on these requests stops collection before it writes a replacement snapshot.
 

@@ -49,6 +49,10 @@ inputs:
     description: Path of a checkout of flisk-sh/gel, whose five-second-test guard scores the sites.
     required: false
     default: ""
+  usage-query:
+    description: Optional GitHub code search that finds public projects using your product (for example "filename:acme.json -org:acme"). The number of matching repos is shown; their names are not published.
+    required: false
+    default: ""
   publish:
     description: Push the data branch. Set to "false" for a dry run that only writes ./cilytics-out.
     required: false
@@ -86,6 +90,7 @@ runs:
         RANKED_FILE: ${{ inputs.ranked-file }}
         SITES_FILE: ${{ inputs.sites-file }}
         GEL_DIR: ${{ inputs.gel-dir }}
+        CILYTICS_USAGE_QUERY: ${{ inputs.usage-query }}
       run: |
         args=(--out cilytics-out/data.json --history cilytics-out/history.json --featured "$ACTION_PATH/site/featured.json" --featured-out cilytics-out/featured-scores.json)
         [ -n "$RANKED_FILE" ] && args+=(--ranked "$RANKED_FILE" --ranked-prev cilytics-out/prev-featured-scores.json)
