@@ -52,7 +52,7 @@ export async function gh(path, tries = 4, wait = 1000, init = {}) {
 			const status = res?.status;
 			const rateLimited = await isRateLimited(res);
 			const detail = rateLimited ? `GitHub rate limit (HTTP ${status})` : `HTTP ${status ?? "network error"}`;
-			throw Object.assign(new Error(`${path}: ${detail}`), { status, rateLimited, retryAfter: Number(res?.headers.get("retry-after")) || 0 });
+			throw Object.assign(new Error(`${path}: ${detail}`), { status, rateLimited, retryAfter: Number(res?.headers?.get("retry-after")) || 0 });
 		}
 		await new Promise((r) => setTimeout(r, wait * 2 ** n));
 	}
