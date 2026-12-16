@@ -80,6 +80,14 @@ test("collectFlow shows no number, never zero, for what GitHub does not answer",
 	assert.deepEqual(await collectFlow("acme", 2, NOW, "q"), nothing);
 });
 
+test("a GitHub error cannot start a new log line", async (t) => {
+	github(t, { errors: [{ message: "bad\r\n::error::forged" }] });
+	await collectFlow("acme", 0, NOW);
+	const lines = console.warn.mock.calls.map((c) => c.arguments[0]);
+	assert.equal(lines.length, 2);
+	for (const l of lines) assert.doesNotMatch(l, /[\r\n]/);
+});
+
 test("collectFlow without a usage query does not search code", async (t) => {
 	const calls = github(t);
 	assert.equal((await collectFlow("acme", 0, NOW)).usedBy, null);

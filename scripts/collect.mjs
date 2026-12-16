@@ -203,7 +203,7 @@ export async function collectFlow(org, stalePRs, now, usageQuery = process.env.C
 		try {
 			return await read();
 		} catch (err) {
-			console.warn(`no ${label}: ${err.message}`);
+			console.warn(`no ${label}: ${String(err.message).replace(/[\r\n]+/g, " ")}`); // one log line, whatever GitHub answered
 			return fallback;
 		}
 	};
