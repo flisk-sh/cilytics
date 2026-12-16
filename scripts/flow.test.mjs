@@ -88,6 +88,22 @@ test("a GitHub error cannot start a new log line", async (t) => {
 	for (const l of lines) assert.doesNotMatch(l, /[\r\n]/);
 });
 
+test("outside use waits and asks again when code search is rate limited, then gives up with no number", async (t) => {
+	github(t, { files: ["x/y"] });
+	const answer = globalThis.fetch;
+	let refusals = 2;
+	t.mock.method(globalThis, "fetch", async (url, init) =>
+		new URL(url).pathname === "/search/code" && refusals-- > 0 ? Response.json({}, { status: 429, headers: { "retry-after": refusals ? "8" : "720" } }) : answer(url, init));
+	const waits = [];
+	const pause = async (s) => { waits.push(s); };
+	assert.equal((await collectFlow("acme", 0, NOW, "q", pause)).usedBy, 1);
+	assert.deepEqual(waits, [9, 61]);
+	refusals = Infinity;
+	waits.length = 0;
+	assert.equal((await collectFlow("acme", 0, NOW, "q", pause)).usedBy, null);
+	assert.equal(waits.length, 3);
+});
+
 test("collectFlow without a usage query does not search code", async (t) => {
 	const calls = github(t);
 	assert.equal((await collectFlow("acme", 0, NOW)).usedBy, null);

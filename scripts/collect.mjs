@@ -52,7 +52,7 @@ export async function gh(path, tries = 4, wait = 1000, init = {}) {
 			const status = res?.status;
 			const rateLimited = await isRateLimited(res);
 			const detail = rateLimited ? `GitHub rate limit (HTTP ${status})` : `HTTP ${status ?? "network error"}`;
-			throw Object.assign(new Error(`${path}: ${detail}`), { status, rateLimited });
+			throw Object.assign(new Error(`${path}: ${detail}`), { status, rateLimited, retryAfter: Number(res?.headers.get("retry-after")) || 0 });
 		}
 		await new Promise((r) => setTimeout(r, wait * 2 ** n));
 	}
@@ -185,10 +185,26 @@ async function issueCounts(scope, since) {
 	return { issuesOpened: d.opened.issueCount, issuesClosed: d.closed.issueCount, issuesOpen: d.open.issueCount };
 }
 
-async function usedBy(query) {
+const SEARCH_TRIES = 4, SEARCH_WAIT = 60; // seconds; at most about 3 minutes of an hourly run
+const pauseFor = (seconds) => new Promise((r) => setTimeout(r, seconds * 1000));
+
+// Code search turns workflow tokens away at random (HTTP 429 with the quota unused) and answers the same request a little
+// later, often long before the Retry-After it named. So wait a short while and ask again.
+async function searchCode(path, pause) {
+	for (let n = 1; ; n++) {
+		try {
+			return await gh(path);
+		} catch (err) {
+			if (!err.rateLimited || n >= SEARCH_TRIES) throw err;
+			await pause(Math.min(err.retryAfter || SEARCH_WAIT, SEARCH_WAIT) + 1);
+		}
+	}
+}
+
+async function usedBy(query, pause) {
 	const items = [];
 	for (let page = 1; page <= SEARCH_CAP / 100; page++) {
-		const batch = (await gh(`/search/code?q=${encodeURIComponent(query)}&per_page=100&page=${page}`)).items;
+		const batch = (await searchCode(`/search/code?q=${encodeURIComponent(query)}&per_page=100&page=${page}`, pause)).items;
 		items.push(...batch);
 		if (batch.length < 100) break;
 	}
@@ -197,7 +213,7 @@ async function usedBy(query) {
 
 // Work waiting on people, and who the account reaches. Every search asks for public data only, because the snapshot is
 // published. These numbers are extra: one GitHub does not answer is null (a dash on the page) and never stops the snapshot.
-export async function collectFlow(org, stalePRs, now, usageQuery = process.env.CILYTICS_USAGE_QUERY) {
+export async function collectFlow(org, stalePRs, now, usageQuery = process.env.CILYTICS_USAGE_QUERY, pause = pauseFor) {
 	const scope = `user:${org} is:public archived:false`;
 	const since = now - FLOW_DAYS * 86400e3;
 	const or = async (label, read, fallback) => {
@@ -216,7 +232,7 @@ export async function collectFlow(org, stalePRs, now, usageQuery = process.env.C
 		stalePRs,
 		...(signedIn ? await or("issue counts", () => issueCounts(scope, stamp(since)), noIssues) : noIssues),
 		...(signedIn ? await or("contributor counts", async () => contributorCounts(await mergedPulls(scope, since, now)), noPeople) : noPeople),
-		...(signedIn && usageQuery ? await or("outside use", () => usedBy(usageQuery), { usedBy: null }) : { usedBy: null }),
+		...(signedIn && usageQuery ? await or("outside use", () => usedBy(usageQuery, pause), { usedBy: null }) : { usedBy: null }),
 	};
 }
 
