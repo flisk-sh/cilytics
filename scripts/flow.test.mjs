@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { collectFlow, contributorCounts, staleCount, usedByCount } from "./collect.mjs";
+import { collectFlow, contributorCounts, lastUse, outsideUse, staleCount, usedByCount } from "./collect.mjs";
 
 const NOW = Date.parse("2026-12-16T12:00:00Z");
 const day = (n) => new Date(NOW - n * 86400e3).toISOString();
@@ -58,7 +58,7 @@ function github(t, { prs = [], files = [], counts = { opened: 5, closed: 4, open
 
 test("collectFlow reads issue counts, contributors and outside use", async (t) => {
 	const calls = github(t, { prs: [pr("ann", day(1)), pr("ann", day(3)), pr("bob", day(2))], files: ["x/y", "x/y"] });
-	assert.deepEqual(await collectFlow("acme", 3, NOW, "filename:acme.json"), {
+	assert.deepEqual(await collectFlow("acme", 3, NOW, outsideUse("filename:acme.json")), {
 		days: 30, staleDays: 7, stalePRs: 3, issuesOpened: 5, issuesClosed: 4, issuesOpen: 9, contributors: 2, returningContributors: 1, usedBy: 1,
 	});
 	const queries = calls.flatMap((c) => Object.values(c)).filter((v) => /user:/.test(v ?? ""));
@@ -75,9 +75,9 @@ test("collectFlow splits the window so GitHub's 1000-result search cap hides nob
 test("collectFlow shows no number, never zero, for what GitHub does not answer", async (t) => {
 	const nothing = { days: 30, staleDays: 7, stalePRs: 2, issuesOpened: null, issuesClosed: null, issuesOpen: null, contributors: null, returningContributors: null, usedBy: null };
 	github(t, { graphqlStatus: 403, searchStatus: 403 });
-	assert.deepEqual(await collectFlow("acme", 2, NOW, "q"), nothing);
+	assert.deepEqual(await collectFlow("acme", 2, NOW, outsideUse("q", async () => {})), nothing);
 	github(t, { errors: [{ message: "Something went wrong" }], searchStatus: 422 });
-	assert.deepEqual(await collectFlow("acme", 2, NOW, "q"), nothing);
+	assert.deepEqual(await collectFlow("acme", 2, NOW, outsideUse("q", async () => {})), nothing);
 });
 
 test("a GitHub error cannot start a new log line", async (t) => {
@@ -96,12 +96,17 @@ test("outside use waits and asks again when code search is rate limited, then gi
 		new URL(url).pathname === "/search/code" && refusals-- > 0 ? Response.json({}, { status: 429, headers: { "retry-after": refusals ? "8" : "720" } }) : answer(url, init));
 	const waits = [];
 	const pause = async (s) => { waits.push(s); };
-	assert.equal((await collectFlow("acme", 0, NOW, "q", pause)).usedBy, 1);
+	assert.equal(await outsideUse("q", pause), 1);
 	assert.deepEqual(waits, [9, 61]);
 	refusals = Infinity;
 	waits.length = 0;
-	assert.equal((await collectFlow("acme", 0, NOW, "q", pause)).usedBy, null);
-	assert.equal(waits.length, 3);
+	assert.equal(await outsideUse("q", pause), null);
+	assert.equal(waits.length, 7);
+});
+
+test("lastUse gives the newest earlier count with its date, and nothing when there is none", () => {
+	assert.deepEqual(lastUse([{ at: "a", usedBy: 1 }, { at: "b", usedBy: 0 }, { at: "c", usedBy: null }, { at: "d" }]), { usedBy: 0, usedByAt: "b" });
+	assert.deepEqual(lastUse([{ at: "a" }]), {});
 });
 
 test("collectFlow without a usage query does not search code", async (t) => {

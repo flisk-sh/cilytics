@@ -69,7 +69,7 @@ These come from the same last 100 runs and the last 100 closed pull requests of 
 
 Flow, for the whole account (`flow` in data.json):
 
-- **Used by**: public repositories that match `usage-query`. It shows who has the product in a repo, not who runs it this week. GitHub's code search reads default branches and skips most forks.
+- **Used by**: public repositories that match `usage-query`. It shows who has the product in a repo, not who runs it this week. GitHub's code search reads default branches and skips most forks. It also refuses workflow tokens at random, so in an hour without an answer the tile shows the last count and its date.
 - **People with a merged PR** in the last 30 days, bots left out, and how many of them merged on two or more days. Org members are counted too: a workflow token cannot see private membership, so a split would be wrong.
 - **Stale PRs**: open pull requests with no activity for 7 days.
 - **Issues**: open now, and opened and closed in the last 30 days.

@@ -417,7 +417,7 @@ footer a{color:var(--dim)}
     if (!f) return;
     const n = (v) => v ?? "–", net = f.issuesOpened == null ? null : f.issuesOpened - f.issuesClosed;
     const cells = [
-      [n(f.usedBy), "public projects outside the org using it", f.usedBy == null ? "" : f.usedBy ? "ok" : "warn"],
+      [n(f.usedBy), "public projects outside the org using it" + (f.usedByAt ? `, counted ${f.usedByAt.slice(0, 10)}` : ""), f.usedBy == null ? "" : f.usedBy ? "ok" : "warn"],
       [n(f.contributors), `people with a merged PR in ${f.days} d`, ""],
       [n(f.returningContributors), "of them merged on 2 or more days", ""],
       [f.stalePRs, `open PRs untouched for ${f.staleDays} d`, f.stalePRs ? "warn" : "ok"],

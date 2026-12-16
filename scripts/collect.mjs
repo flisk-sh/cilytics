@@ -185,7 +185,7 @@ async function issueCounts(scope, since) {
 	return { issuesOpened: d.opened.issueCount, issuesClosed: d.closed.issueCount, issuesOpen: d.open.issueCount };
 }
 
-const SEARCH_TRIES = 4, SEARCH_WAIT = 60; // seconds; at most about 3 minutes of an hourly run
+const SEARCH_TRIES = 8, SEARCH_WAIT = 60; // seconds
 const pauseFor = (seconds) => new Promise((r) => setTimeout(r, seconds * 1000));
 
 // Code search turns workflow tokens away at random (HTTP 429 with the quota unused) and answers the same request a little
@@ -208,12 +208,30 @@ async function usedBy(query, pause) {
 		items.push(...batch);
 		if (batch.length < 100) break;
 	}
-	return { usedBy: usedByCount(items) };
+	return usedByCount(items);
+}
+
+// How many public repos match the usage query, or null. The collector starts this first and reads the answer last, so its
+// waits run beside the rest of the work and add little time.
+export async function outsideUse(query = process.env.CILYTICS_USAGE_QUERY, pause = pauseFor) {
+	if (!query || !process.env.GITHUB_TOKEN) return null; // code search refuses anonymous callers
+	try {
+		return await usedBy(query, pause);
+	} catch (err) {
+		console.warn(`no outside use: ${err.message}`);
+		return null;
+	}
+}
+
+// Pure: the newest count an earlier snapshot read, for an hour in which GitHub answered none of the tries.
+export function lastUse(history) {
+	const p = history.findLast((x) => x.usedBy != null);
+	return p ? { usedBy: p.usedBy, usedByAt: p.at } : {};
 }
 
 // Work waiting on people, and who the account reaches. Every search asks for public data only, because the snapshot is
 // published. These numbers are extra: one GitHub does not answer is null (a dash on the page) and never stops the snapshot.
-export async function collectFlow(org, stalePRs, now, usageQuery = process.env.CILYTICS_USAGE_QUERY, pause = pauseFor) {
+export async function collectFlow(org, stalePRs, now, use = outsideUse()) {
 	const scope = `user:${org} is:public archived:false`;
 	const since = now - FLOW_DAYS * 86400e3;
 	const or = async (label, read, fallback) => {
@@ -224,7 +242,7 @@ export async function collectFlow(org, stalePRs, now, usageQuery = process.env.C
 			return fallback;
 		}
 	};
-	const signedIn = Boolean(process.env.GITHUB_TOKEN); // GraphQL and code search both refuse anonymous callers
+	const signedIn = Boolean(process.env.GITHUB_TOKEN); // GraphQL refuses anonymous callers
 	const noIssues = { issuesOpened: null, issuesClosed: null, issuesOpen: null }, noPeople = { contributors: null, returningContributors: null };
 	return {
 		days: FLOW_DAYS,
@@ -232,7 +250,7 @@ export async function collectFlow(org, stalePRs, now, usageQuery = process.env.C
 		stalePRs,
 		...(signedIn ? await or("issue counts", () => issueCounts(scope, stamp(since)), noIssues) : noIssues),
 		...(signedIn ? await or("contributor counts", async () => contributorCounts(await mergedPulls(scope, since, now)), noPeople) : noPeople),
-		...(signedIn && usageQuery ? await or("outside use", () => usedBy(usageQuery, pause), { usedBy: null }) : { usedBy: null }),
+		usedBy: await use,
 	};
 }
 
@@ -253,6 +271,7 @@ export async function collect(now, org = resolveOrg(), maxRepos = Number(process
 	const active = all.filter((r) => !r.archived && !r.fork && Date.parse(r.pushed_at) >= cutoff).slice(0, maxRepos);
 	const repos = [], allRuns = [], allPulls = [];
 	let stalePRs = 0;
+	const use = outsideUse();
 	for (const r of active) {
 		let runs, prs, pulls;
 		try {
@@ -282,7 +301,7 @@ export async function collect(now, org = resolveOrg(), maxRepos = Number(process
 	}
 	repos.sort((a, b) => b.red - a.red || (a.passRate ?? 101) - (b.passRate ?? 101) || a.name.localeCompare(b.name));
 	const skipped = all.length - active.length;
-	return { org, ownerType: owner.type, generatedAt: new Date(now).toISOString(), activeDays: ACTIVE_DAYS, skipped, totals: totals(repos), delivery: deliveryMetrics({ runs: allRuns, pulls: allPulls, now }), flow: await collectFlow(org, stalePRs, now), repos };
+	return { org, ownerType: owner.type, generatedAt: new Date(now).toISOString(), activeDays: ACTIVE_DAYS, skipped, totals: totals(repos), delivery: deliveryMetrics({ runs: allRuns, pulls: allPulls, now }), flow: await collectFlow(org, stalePRs, now, use), repos };
 }
 
 // GEL's guards are plain modules with no imports, so they load from a pinned commit through a data: URL.
@@ -389,6 +408,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 			usedBy: data.flow.usedBy,
 			scoresFailing: data.scores ? data.scores.rows.filter((r) => ["fail", "error"].includes(r.status)).length : null,
 		});
+		if (data.flow.usedBy == null) Object.assign(data.flow, lastUse(history)); // the trend keeps its gap, the tile its last count
 		writeFileSync(values.history, `${JSON.stringify(history.slice(-HISTORY_MAX))}\n`);
 	}
 	if (values.featured && values["featured-out"]) {
