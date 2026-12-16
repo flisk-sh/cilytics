@@ -154,7 +154,8 @@ export const usedByCount = (items) => new Set(items.map((i) => i.repository.full
 
 async function graphql(query, variables) {
 	const res = await gh("/graphql", 4, 1000, { method: "POST", body: JSON.stringify({ query, variables }) });
-	if (res.errors?.length) throw new Error(`graphql: ${res.errors[0].message}`);
+	// our own words, not the response text, so an answer can never write to the log
+	if (res.errors?.length) throw new Error(res.errors.some((e) => e.type === "RATE_LIMITED") ? "graphql: rate limit" : "graphql: GitHub answered with an error");
 	return res.data;
 }
 
@@ -203,7 +204,7 @@ export async function collectFlow(org, stalePRs, now, usageQuery = process.env.C
 		try {
 			return await read();
 		} catch (err) {
-			console.warn(`no ${label}: ${String(err.message).replace(/[\r\n]+/g, " ")}`); // one log line, whatever GitHub answered
+			console.warn(`no ${label}: ${err.message}`);
 			return fallback;
 		}
 	};
