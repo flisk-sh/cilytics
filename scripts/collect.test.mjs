@@ -327,7 +327,7 @@ test("collectNorthStar falls back to a root gel.json when docs/ has none", async
 });
 
 test("collectNorthStar judges the newer of the committed result and the one a run published to the north-star branch", async () => {
-	const cfg = { north_star: { metric: "start time", baseline: "compose", target: { ratio: 8, better: "lower" }, result: "bench/ns.json" } };
+	const cfg = { north_star: { metric: "start time", baseline: "compose", target: { ratio: 8, better: "lower" }, result: "docs/bench/ns.json" } };
 	const run = "https://github.com/o/r/actions/runs/7";
 	const branch = { value: 2.5, baseline: 26.1, unit: "s", measuredAt: "2026-11-21T00:00:00Z", run };
 	const old = { value: 20, baseline: 26.1, unit: "s", measuredAt: "2026-11-01T00:00:00Z" };

@@ -2,12 +2,12 @@
 // Writes docs/brief.json: the six numbers behind the product brief in docs/gel.json ("brief"). Every number is read now,
 // from the source named next to it, with no login. Run it after `gel north-star --measure`: the "what" number comes from
 // docs/north-star/result.json and carries its measurement date.
-//   node bench/brief.mjs
+//   node docs/bench/brief.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const day = (d = new Date()) => d.toISOString().slice(0, 10);
 const getJson = async (url) => {
   const res = await fetch(url, { headers: { accept: "application/json", "user-agent": "flisk-cilytics-brief" }, signal: AbortSignal.timeout(30000) });
