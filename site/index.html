@@ -310,7 +310,7 @@ footer a{color:var(--dim)}
   const SRC = /^([\w.-]+)\/([\w.-]+)(?:@([\w./-]+))?$/.exec(q.get("src") || "");
   const BASE = SRC ? `https://raw.githubusercontent.com/${SRC[1]}/${SRC[2]}/${SRC[3] || "cilytics-data"}/` : "./";
   // ?data= and ?history= are for local testing: a same-site path or a raw.githubusercontent.com URL only.
-  const okUrl = (u) => u && /^(https:\/\/raw\.githubusercontent\.com\/|\/|\.\.?\/)/.test(u) && !u.startsWith("//");
+  const okUrl = (u) => u && /^(https:\/\/raw\.githubusercontent\.com\/|\/|\.\.?\/)/.test(u) && !u.startsWith("//") && !u.startsWith("/\\");
   /*org-text*/
   const orgText = (org) => (org ? { title: `Cilytics · ${org} CI`, sub: `CI health across ${org}, every hour.`, intro: `Every active public repository of ${org}, read from the GitHub API once an hour: what is red on the default branch right now, which workflows flip between pass and fail, which are slow. No model, no account.` } : null);
   // On the hosted site the page is for any repo: the org below is a worked example, not the point.
