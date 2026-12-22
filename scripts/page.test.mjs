@@ -41,3 +41,15 @@ test("Cilytics offers a token field when GitHub's anonymous limit is used up", (
 	assert.match(html, /Authorization = "Bearer "/);
 	assert.match(html, /tokenForm\(\)/);
 });
+
+test("?data= and ?history= accept only same-site paths and raw.githubusercontent.com", () => {
+	const line = html.match(/const okUrl = .*;/)?.[0];
+	assert.ok(line, "okUrl is defined");
+	const okUrl = new Function(`${line}; return okUrl;`)();
+	for (const good of ["/data.json", "./data.json", "../data.json", "https://raw.githubusercontent.com/flisk-sh/cilytics/cilytics-data/data.json"]) {
+		assert.ok(okUrl(good), good);
+	}
+	for (const bad of ["//evil.com/x", "/\\evil.com/x", "https://evil.com/x", "javascript:alert(1)", "", null]) {
+		assert.ok(!okUrl(bad), String(bad));
+	}
+});
