@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const canonicalUrl = "https://cilytics.flisk.si/";
@@ -52,4 +52,16 @@ test("?data= and ?history= accept only same-site paths and raw.githubusercontent
 	for (const bad of ["//evil.com/x", "/\\evil.com/x", "https://evil.com/x", "javascript:alert(1)", "", null]) {
 		assert.ok(!okUrl(bad), String(bad));
 	}
+});
+
+test("Cilytics sets its text in Flisk Sans from the shared stylesheet, with no other text font", () => {
+	const links = [...activeTags.matchAll(/<link\s+rel="stylesheet"\s+href="([^"]+)"/g)].map(([, href]) => href);
+	assert.deepEqual(links, ["https://flisk.si/assets/fonts/flisk-sans.css?v=1"]);
+	assert.match(html, /--sans:'Flisk Sans',system-ui/);
+	assert.doesNotMatch(html, /Geist|fonts\.googleapis|fonts\.gstatic|@font-face/i);
+	assert.equal(existsSync(new URL("../site/fonts", import.meta.url)), false);
+});
+
+test("Cilytics says Flisk Sans loads from GitHub, which sees the visitor's IP address", () => {
+	assert.match(html, /<footer>[\s\S]*Flisk Sans[\s\S]*raw\.githubusercontent\.com[\s\S]*IP address[\s\S]*<\/footer>/);
 });
