@@ -21,20 +21,20 @@
 (function(){var h=location.hostname;if(h==="cilytics.flisk.si"||!h)return;var u=location.origin+location.pathname.replace(/index\.html$/,"");var q=function(s){return document.querySelector(s)};var c=q('link[rel="canonical"]');if(c)c.href=u;var o=q('meta[property="og:url"]');if(o)o.content=u;for(var i=0;i<2;i++){var m=q(i?'meta[name="twitter:image"]':'meta[property="og:image"]');if(m)m.content=u+"social.png"}})();
 </script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="fonts/fonts-d74486ef.css">
+<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">
 <style>
 /* After Stacklytics (flisk.sh/benchmarks): sticky header with the product switcher and chart tabs, charts in ruled
    sections, a sidebar list to filter by. Pure black like the GEL site and the ranker, whatever the system theme. */
-:root{--bg:#000;--panel:#0a0a0b;--line:rgba(255,255,255,.1);--ink:#fff;--dim:#9a9690;--faint:#5f5c57;--green:#4ade80;--red:#ff6b6b;--amber:#ffc94d;--blue:#7fe3f5;--hd:rgba(0,0,0,.92);--on-accent:#000;
-  --mono:'Geist Mono',ui-monospace,Menlo,monospace;--sans:Geist,system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:dark}
+:root{--bg:#000;--panel:#0a0a0b;--line:rgba(255,255,255,.1);--ink:#fff;--dim:#9a9690;--faint:#77736c;--green:#4ade80;--red:#ff6b6b;--amber:#ffc94d;--blue:#7fe3f5;--hd:rgba(0,0,0,.92);--on-accent:#000;
+  --mono:ui-monospace,Menlo,monospace;--sans:'Flisk Sans',system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:dark}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;overflow-x:clip}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans);font-feature-settings:'ss01','tnum';-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans);font-feature-settings:'tnum';-webkit-font-smoothing:antialiased}
 a{color:inherit}
 code{font:12.5px var(--mono)}
 button{font:inherit;color:inherit}
 .hd{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:22px;height:56px;padding:0 22px;border-bottom:1px solid var(--line);background:var(--hd);backdrop-filter:blur(8px)}
-.brand{display:flex;align-items:center;gap:9px;text-decoration:none;font:700 21px/1 var(--sans);letter-spacing:-.04em;white-space:nowrap}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;font:600 21px/1 var(--sans);letter-spacing:-.016em;white-space:nowrap}
 .brand .mk{display:inline-grid;place-items:center;width:22px;height:22px;background:var(--green);color:var(--on-accent);font:600 10px/1 var(--mono);letter-spacing:-.05em}
 .sw{display:flex;padding:3px;gap:2px;border:1px solid var(--line);background:var(--panel);font:500 12.5px/1 var(--mono);white-space:nowrap}
 .sw a{display:flex;align-items:center;gap:6px;text-decoration:none;color:var(--dim);padding:7px 12px}
@@ -52,7 +52,7 @@ button{font:inherit;color:inherit}
 .app{display:grid;grid-template-columns:minmax(0,1fr) 300px}
 main{min-width:0;border-right:1px solid var(--line)}
 .intro{padding:22px 26px;border-bottom:1px solid var(--line)}
-.intro h1{margin:0;font:600 22px/1.2 var(--sans);letter-spacing:-.02em}
+.intro h1{margin:0;font:450 22px/1.2 var(--sans);letter-spacing:-.016em}
 .intro h1 span{color:var(--green)}
 .intro p{margin:6px 0 0;color:var(--dim);font-size:13.5px;max-width:720px}
 .stamp{font:12px var(--mono);color:var(--faint);margin-top:8px}
@@ -72,7 +72,7 @@ main{min-width:0;border-right:1px solid var(--line)}
 .kp .bad b{color:var(--red)}.kp .ok b{color:var(--green)}.kp .warn b{color:var(--amber)}
 .chart{padding:22px 26px 26px;border-bottom:1px solid var(--line);scroll-margin-top:64px}
 .ch{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
-.ch h2{margin:0;font:600 17px/1.2 var(--sans)}
+.ch h2{margin:0;font:450 17px/1.2 var(--sans);letter-spacing:-.016em}
 .ch h2 small{color:var(--faint);font:400 12px var(--mono);margin-left:6px}
 .ch p{margin:2px 0 0;color:var(--dim);font-size:13px;max-width:640px}
 .seg{display:flex;gap:2px;font-size:12.5px;flex-wrap:wrap}
@@ -136,7 +136,7 @@ main{min-width:0;border-right:1px solid var(--line)}
 .warn-t{color:var(--amber)}.pill.met{color:var(--green);border-color:currentColor}.pill.missed{color:var(--red);border-color:currentColor}.pill.stale,.pill.unmeasured{color:var(--amber);border-color:currentColor}.pill.block{color:var(--ink);border-color:currentColor}
 aside{padding:20px 20px 30px;position:sticky;top:56px;align-self:start;max-height:calc(100vh - 56px);overflow:auto}
 .sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
-.sh h3{margin:0;font:600 16px var(--sans)}.sh h3 small{color:var(--faint);font:400 12px var(--mono);margin-left:6px}
+.sh h3{margin:0;font:450 16px var(--sans);letter-spacing:-.016em}.sh h3 small{color:var(--faint);font:400 12px var(--mono);margin-left:6px}
 .find{display:flex;align-items:center;gap:8px;border:1px solid var(--line);padding:0 10px;height:34px;color:var(--faint);font:12px var(--mono)}
 .find input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--ink);font:13px var(--sans)}
 .sub{display:flex;justify-content:space-between;margin:18px 0 8px;font-size:13px;font-weight:600}
@@ -278,7 +278,7 @@ footer a{color:var(--dim)}
       <div class="ch"><div><h2>Scoreboard<small id="scores-n"></small></h2><p id="scores-about">Deterministic checks the account's own CI runs, published with the snapshot. Gates and ratchets fail CI; reports only inform.</p></div></div>
       <div id="c-scores"></div>
     </section>
-    <footer>From the GitHub API · <a id="raw" href="#">raw JSON</a> · <a href="https://github.com/flisk-sh/cilytics">Cilytics, open source</a> · GEL guards by <a href="https://github.com/flisk-sh/gel">flisk-sh/gel</a> · scan any public repo with <code>?repo=owner/name</code></footer>
+    <footer>From the GitHub API · <a id="raw" href="#">raw JSON</a> · <a href="https://github.com/flisk-sh/cilytics">Cilytics, open source</a> · GEL guards by <a href="https://github.com/flisk-sh/gel">flisk-sh/gel</a> · scan any public repo with <code>?repo=owner/name</code> · The typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com), which receives your IP address</footer>
   </main>
 
   <aside>
