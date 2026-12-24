@@ -337,7 +337,7 @@ export async function collectFeatured(list, now) {
 // A long list (Ranker's repos) cannot all be scanned in one run under the workflow token's hourly quota, so each run scans one
 // rotating window of `size` repos and keeps the other rows from the previous run. Pure: returns the repos to scan now.
 export function rankedWindow(list, hour, size) {
-	const all = [...new Set(list)].sort();
+	const all = [...new Set(list)].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
 	if (all.length <= size) return all;
 	const start = (hour * size) % all.length;
 	return Array.from({ length: size }, (_, i) => all[(start + i) % all.length]);
