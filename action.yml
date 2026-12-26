@@ -102,6 +102,7 @@ runs:
         node "$ACTION_PATH/scripts/collect.mjs" "${args[@]}"
         cp "$ACTION_PATH/site/index.html" "$ACTION_PATH/site/favicon.svg" "$ACTION_PATH/site/social.png" "$ACTION_PATH/site/scan.mjs" "$ACTION_PATH/site/featured.json" cilytics-out/
         [ -n "$CNAME" ] && echo "$CNAME" > cilytics-out/CNAME
+        if [ -n "$CNAME" ]; then node "$ACTION_PATH/scripts/sitemap.mjs" "$CNAME" cilytics-out; fi
         if [ -n "$SITES_FILE" ] && [ -n "$GEL_DIR" ]; then node "$ACTION_PATH/scripts/sites.mjs" --urls "$SITES_FILE" --gel "$GEL_DIR" --out cilytics-out/sites.json; fi
     - name: Publish
       if: inputs.publish == 'true'
@@ -117,5 +118,6 @@ runs:
         git add data.json history.json index.html scan.mjs favicon.svg social.png featured.json featured-scores.json featured-scans.json
         [ -f CNAME ] && git add CNAME
         [ -f sites.json ] && git add sites.json
+        for f in sitemap.xml robots.txt; do [ -f "$f" ] && git add "$f"; done
         git commit -q -m "cilytics: $(date -u +%FT%TZ)"
         git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
