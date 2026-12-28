@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Cilytics · Is your CI healthy? Scan any GitHub repo</title>
+<title>Flisk Cilytics · Is your CI healthy? Scan any GitHub repo</title>
 <meta name="description" content="Hourly CI health for every active repository of a GitHub org or user: pass rate, red, flaky and slow workflows, GEL guards and AI-SDLC flags. From the GitHub API only, no model, no account.">
 <link rel="canonical" href="https://cilytics.flisk.si/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cilytics.flisk.si/">
-<meta property="og:title" content="Cilytics · Is your CI healthy? Scan any GitHub repo">
+<meta property="og:title" content="Flisk Cilytics · Is your CI healthy? Scan any GitHub repo">
 <meta property="og:description" content="Hourly CI health for every active repository of a GitHub org or user: pass rate, red, flaky and slow workflows, GEL guards and AI-SDLC flags. From the GitHub API only, no model, no account.">
 <meta property="og:image" content="https://cilytics.flisk.si/social.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Cilytics · Is your CI healthy? Scan any GitHub repo">
+<meta name="twitter:title" content="Flisk Cilytics · Is your CI healthy? Scan any GitHub repo">
 <meta name="twitter:description" content="Hourly CI health for every active repository of a GitHub org or user: pass rate, red, flaky and slow workflows, GEL guards and AI-SDLC flags. From the GitHub API only, no model, no account.">
 <meta name="twitter:image" content="https://cilytics.flisk.si/social.png">
 <script>
@@ -313,7 +313,7 @@ footer a{color:var(--dim)}
   /*org-text*/
   const orgText = (org) => (org ? { title: `Cilytics · ${org} CI`, sub: `CI health across ${org}, every hour.`, intro: `Every active public repository of ${org}, read from the GitHub API once an hour: what is red on the default branch right now, which workflows flip between pass and fail, which are slow. No model, no account.` } : null);
   // On the hosted site the page is for any repo: the org below is a worked example, not the point.
-  const hostedText = (org) => ({ title: "Cilytics · Is your CI healthy? Scan any GitHub repo", sub: "Is your CI healthy? Scan any GitHub repo.", intro: `Paste a public GitHub repo and see in seconds what is failing, what is flaky or slow, and a 0 to 100 health score. No account.` });
+  const hostedText = (org) => ({ title: "Flisk Cilytics · Is your CI healthy? Scan any GitHub repo", sub: "Is your CI healthy? Scan any GitHub repo.", intro: `Paste a public GitHub repo and see in seconds what is failing, what is flaky or slow, and a 0 to 100 health score. No account.` });
   /*end-org-text*/
   // Live scan of one repo: ?repo=owner/name (or a GitHub link). GEL's own guard modules are imported from a pinned commit.
   const GEL_BASE = "https://cdn.jsdelivr.net/gh/flisk-sh/gel@438cd8b5e2c9c72abc7482b6be948008f5d748d4/";

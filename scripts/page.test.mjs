@@ -20,6 +20,10 @@ test("Cilytics declares one canonical page URL", () => {
 	assert.deepEqual(canonical.map(([, href]) => href), [canonicalUrl]);
 });
 
+test("the title names Flisk", () => {
+	assert.match(head, /<title>[^<]*Flisk/);
+});
+
 test("Cilytics has a complete Open Graph preview", () => {
 	const title = head.match(/<title>([^<]+)<\/title>/i)?.[1];
 	assert.equal(metadata("og:title"), title);
