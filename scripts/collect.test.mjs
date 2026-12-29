@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { collect, gh, retryable, dailyCounts, findGelRun, gelFromRecord, median, percentile, reposPath, resolveOrg, sdlcFlags, summarizeRuns, totals, workflowStats } from "./collect.mjs";
+import { collect, existingRuns, gh, retryable, dailyCounts, findGelRun, gelFromRecord, median, percentile, reposPath, resolveOrg, sdlcFlags, summarizeRuns, totals, workflowStats } from "./collect.mjs";
 
 const NOW = Date.parse("2026-11-12T12:00:00Z");
 const run = (workflow_id, name, conclusion, status = "completed", day = "2026-11-12") => ({
@@ -395,4 +395,25 @@ test("collect skips a repo GitHub blocks (403) instead of failing the whole run,
 		globalThis.fetch = real;
 		console.warn = warn;
 	}
+});
+
+test("a workflow that was deleted does not stay red, and one that is still there does", async (t) => {
+	const runs = [run(1, "CI", "failure"), run(2, "Old e2e", "failure"), run(2, "Old e2e", "success")];
+	assert.deepEqual(existingRuns(runs, [{ id: 1 }]).map((r) => r.name), ["CI"]);
+
+	const answers = (workflows) => async (url) => {
+		const path = String(url).replace("https://api.github.com", "");
+		const json = (b, status = 200) => new Response(JSON.stringify(b), { status });
+		if (path === "/users/acme") return json({ type: "Organization" });
+		if (path.startsWith("/orgs/acme/repos")) return json([{ name: "app", html_url: "https://github.com/acme/app", default_branch: "main", pushed_at: new Date().toISOString(), stargazers_count: 1, archived: false, fork: false }]);
+		if (path.includes("/actions/runs?")) return json({ workflow_runs: runs });
+		if (path.includes("/actions/workflows?")) return workflows ? json({ total_count: workflows.length, workflows }) : json({}, 404);
+		return json([]);
+	};
+	const real = globalThis.fetch;
+	t.after(() => { globalThis.fetch = real; });
+	globalThis.fetch = answers([{ id: 1 }]);
+	assert.equal((await collect(NOW, "acme")).totals.red, 1);
+	globalThis.fetch = answers(null);
+	assert.equal((await collect(NOW, "acme")).totals.red, 2);
 });

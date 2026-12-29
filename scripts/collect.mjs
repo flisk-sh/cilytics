@@ -254,6 +254,23 @@ export async function collectFlow(org, stalePRs, now, use = outsideUse()) {
 	};
 }
 
+// Pure: the runs whose workflow the repository still has. GitHub leaves a deleted workflow out of its list, but keeps its runs.
+export const existingRuns = (runs, workflows) => {
+	const ids = new Set(workflows.map((w) => w.id));
+	return runs.filter((r) => ids.has(r.workflow_id));
+};
+
+// A deleted workflow never runs again, so one that failed last would stay red for good. Asked only where something is red.
+async function dropDeleted(runs, repo) {
+	if (!summarizeRuns(runs).red) return runs;
+	try {
+		const { total_count, workflows } = await gh(`/repos/${repo}/actions/workflows?per_page=100`);
+		return total_count > workflows.length ? runs : existingRuns(runs, workflows);
+	} catch {
+		return runs;
+	}
+}
+
 async function collectGel(runs, org) {
 	const run = findGelRun(runs);
 	if (!run) return { installed: false };
@@ -284,6 +301,7 @@ export async function collect(now, org = resolveOrg(), maxRepos = Number(process
 			console.warn(`skipping ${org}/${r.name}: ${err.message}`);
 			continue;
 		}
+		const current = await dropDeleted(runs, `${org}/${r.name}`);
 		allRuns.push(...runs);
 		allPulls.push(...pulls);
 		stalePRs += staleCount(prs, now);
@@ -297,7 +315,7 @@ export async function collect(now, org = resolveOrg(), maxRepos = Number(process
 		} catch {}
 		const gel = await collectGel(runs, org);
 		const northStar = await collectNorthStar(`${org}/${r.name}`, r.default_branch, rootNames, now);
-		repos.push(repoEntry({ repo: r, runs, openPRs: prs.length, rootNames, githubNames, gel, now, pulls, northStar }));
+		repos.push(repoEntry({ repo: r, runs: current, openPRs: prs.length, rootNames, githubNames, gel, now, pulls, northStar }));
 	}
 	repos.sort((a, b) => b.red - a.red || (a.passRate ?? 101) - (b.passRate ?? 101) || a.name.localeCompare(b.name));
 	const skipped = all.length - active.length;
