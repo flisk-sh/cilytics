@@ -255,7 +255,7 @@ footer a{color:var(--dim)}
       <div class="plot" id="c-concl"></div>
     </section>
     <section class="chart" id="oss">
-      <div class="ch"><div><h2>OSS score<small id="oss-n"></small></h2><p>How well each repo is run as open source, 0 to 100: licence, README, CONTRIBUTING, SECURITY, code of conduct, a description with topics, CI that exists and CI that is green. Lowest first, so the gaps are on top.</p></div></div>
+      <div class="ch"><div><h2>OSS score<small id="oss-n"></small></h2><p>How well each repo is run as open source, 0 to 100: licence, README, CONTRIBUTING, SECURITY, code of conduct, a description with topics, CI that exists and CI that is green. "(account)" marks a file GitHub shows from the account's .github repository. Lowest first, so the gaps are on top.</p></div></div>
       <div id="c-oss"></div>
     </section>
     <section class="chart" id="sdlc">
@@ -628,7 +628,7 @@ footer a{color:var(--dim)}
     th.append(el("span", "", "Repo"), el("span", "", "Checks"), el("span", "n opt", "Score")); t.appendChild(th);
     for (const r of repos.slice().sort((a, b) => a.oss.score - b.oss.score || a.name.localeCompare(b.name))) {
       const row = el("div", "row"), nm = el("div", "nm");
-      nm.append(link(r.url, r.name), el("small", "", r.oss.checks.map((c) => (c.pass ? "✓ " : "· ") + c.label).join("   ")));
+      nm.append(link(r.url, r.name), el("small", "", r.oss.checks.map((c) => (c.pass ? "✓ " : "· ") + c.label + (c.inherited ? " (account)" : "")).join("   ")));
       const n = el("span", "n", String(r.oss.score)); n.style.color = r.oss.score >= 80 ? "var(--green)" : r.oss.score >= 50 ? "var(--amber)" : "var(--red)";
       row.append(nm, el("span", "", ""), n); t.appendChild(row);
     }

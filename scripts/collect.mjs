@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { ACTIVE_DAYS, deliveryMetrics, HISTORY_MAX, LIVE_GUARDS, featuredRow, northStarFrom, scanRepo, dailyCounts, findGelRun, gelFromRecord, isGelRun, median, percentile, repoEntry, sdlcFlags, summarizeRuns, totals, workflowStats } from "../site/scan.mjs";
+import { ACTIVE_DAYS, deliveryMetrics, HISTORY_MAX, LIVE_GUARDS, featuredRow, northStarFrom, scanRepo, dailyCounts, defaultFileNames, findGelRun, gelFromRecord, isGelRun, median, percentile, repoEntry, sdlcFlags, summarizeRuns, totals, workflowStats } from "../site/scan.mjs";
 
 export { deliveryMetrics, dailyCounts, findGelRun, gelFromRecord, isGelRun, median, percentile, sdlcFlags, summarizeRuns, totals, workflowStats };
 
@@ -272,6 +272,8 @@ export async function collect(now, org = resolveOrg(), maxRepos = Number(process
 	const repos = [], allRuns = [], allPulls = [];
 	let stalePRs = 0;
 	const use = outsideUse();
+	// GitHub applies the account's default files only from a public `.github` repository.
+	const defaultNames = all.some((r) => r.name === ".github" && !r.private) ? await defaultFileNames(org, gh) : [];
 	for (const r of active) {
 		let runs, prs, pulls;
 		try {
@@ -297,7 +299,7 @@ export async function collect(now, org = resolveOrg(), maxRepos = Number(process
 		} catch {}
 		const gel = await collectGel(runs, org);
 		const northStar = await collectNorthStar(`${org}/${r.name}`, r.default_branch, rootNames, now);
-		repos.push(repoEntry({ repo: r, runs, openPRs: prs.length, rootNames, githubNames, gel, now, pulls, northStar }));
+		repos.push(repoEntry({ repo: r, runs, openPRs: prs.length, rootNames, githubNames, defaultNames, gel, now, pulls, northStar }));
 	}
 	repos.sort((a, b) => b.red - a.red || (a.passRate ?? 101) - (b.passRate ?? 101) || a.name.localeCompare(b.name));
 	const skipped = all.length - active.length;
