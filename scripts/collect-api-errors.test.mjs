@@ -53,3 +53,18 @@ for (const state of ["open", "closed"]) {
 		assert.match(warnings.mock.calls[0].arguments[0], /skipping acme\/first.*HTTP 403/);
 	});
 }
+
+test("collect counts the default files of the account's public .github repository on every repo", async (t) => {
+	t.mock.method(globalThis, "fetch", async (url) => {
+		const { pathname } = new URL(url);
+		if (pathname === "/users/acme") return json({ type: "Organization" });
+		if (pathname === "/orgs/acme/repos") return json([repo("first"), repo(".github")]);
+		if (pathname.endsWith("/actions/runs")) return json({ workflow_runs: [] });
+		if (pathname === "/repos/acme/.github/contents/") return json([{ type: "file", name: "CONTRIBUTING.md" }]);
+		return json([]);
+	});
+	t.mock.method(console, "warn", () => {});
+	const d = await collect(NOW, "acme", Infinity);
+	const check = d.repos.find((r) => r.name === "first").oss.checks.find((c) => c.id === "contributing");
+	assert.deepEqual([check.pass, check.inherited], [true, true]);
+});

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { LIVE_GUARDS, ossScore, parseRepo, runLiveGuards, scanRepo } from "../site/scan.mjs";
+import { defaultFileNames, LIVE_GUARDS, ossScore, parseRepo, runLiveGuards, scanRepo } from "../site/scan.mjs";
 
 test("parseRepo takes owner/name or a GitHub link and nothing else", () => {
 	assert.equal(parseRepo("flisk-sh/gel"), "flisk-sh/gel");
@@ -78,6 +78,32 @@ test("ossScore reads files under .github and does not call red CI green", () => 
 	const r = ossScore({ repo: { license: { spdx_id: "NOASSERTION" } }, rootNames: ["LICENSE"], githubNames: ["SECURITY.md"], summary: { workflows: [{}], red: 1, passRate: 90 } });
 	const by = Object.fromEntries(r.checks.map((c) => [c.id, c.pass]));
 	assert.deepEqual([by.license, by.security, by.ci, by.green], [true, true, true, false]);
+});
+
+test("ossScore counts the account's default files, marks them, and never inherits a licence or README", () => {
+	const r = ossScore({ repo: {}, githubNames: ["SECURITY.md"], defaultNames: ["CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md", "LICENSE", "README.md"], summary: { workflows: [], red: 0, passRate: null } });
+	const by = Object.fromEntries(r.checks.map((c) => [c.id, [c.pass, Boolean(c.inherited)]]));
+	assert.deepEqual([by.contributing, by.security, by.conduct, by.license, by.readme], [[true, true], [true, false], [true, true], [false, false], [false, false]]);
+	assert.equal(r.score, 25);
+});
+
+test("defaultFileNames reads the root and .github of the account's .github repo, and is empty without one", async () => {
+	const api = { "/repos/o/.github/contents/": [{ type: "file", name: "SECURITY.md" }, { type: "dir", name: "docs" }], "/repos/o/.github/contents/.github": [{ type: "file", name: "CONTRIBUTING.md" }] };
+	const json = async (p) => { if (!(p in api)) throw new Error(p); return api[p]; };
+	assert.deepEqual(await defaultFileNames("o", json), ["SECURITY.md", "CONTRIBUTING.md"]);
+	assert.deepEqual(await defaultFileNames("none", json), []);
+});
+
+test("scanRepo asks for the account's default files only when the repo lacks one", async () => {
+	const scan = async (names) => {
+		const asked = [];
+		const json = async (p) => { asked.push(p); if (p === "/repos/o/r") return { name: "r", default_branch: "main" }; if (p === "/repos/o/r/contents/?ref=main") return names.map((name) => ({ name })); if (p === "/repos/o/.github/contents/") return [{ type: "file", name: "SECURITY.md" }]; throw new Error(p); };
+		const withRuns = async (p) => (p.includes("/actions/runs") ? { workflow_runs: [] } : json(p));
+		const d = await scanRepo("o/r", { json: withRuns, text: async () => "", guards: {} });
+		return [asked.some((p) => p.startsWith("/repos/o/.github/")), d.repos[0].oss.checks.find((c) => c.id === "security").pass];
+	};
+	assert.deepEqual(await scan(["README.md"]), [true, true]);
+	assert.deepEqual(await scan(["CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md"]), [false, true]);
 });
 
 import { featuredRow, healthScore } from "../site/scan.mjs";

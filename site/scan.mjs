@@ -119,7 +119,9 @@ export function sdlcFlags(rootNames, workflowCount, gelInstalled = false) {
 // Pure: the OSS score, 0 to 100, of how well a public repo is run as open source: a licence people can use, a README,
 // the files that tell a newcomer how to contribute and where to report a vulnerability, a described and tagged repo,
 // and CI that exists and is green. Root file names are matched without case; files under .github/ count as present
-// when the folder holds them (`githubNames`). Each check is worth its weight; the same inputs give the same score.
+// when the folder holds them (`githubNames`). GitHub shows an account's own CONTRIBUTING, SECURITY and code of conduct, from
+// its public `.github` repository (`defaultNames`), on every repo that has none, so those count and are marked `inherited`.
+// A licence and a README are never inherited. Each check is worth its weight; the same inputs give the same score.
 export const OSS_CHECKS = [
 	["license", "Licence", 20],
 	["readme", "README", 10],
@@ -130,21 +132,34 @@ export const OSS_CHECKS = [
 	["ci", "CI workflows", 15],
 	["green", "CI green", 20],
 ];
-export function ossScore({ repo, rootNames = [], githubNames = [], summary }) {
-	const names = [...rootNames, ...githubNames].map((n) => n.toLowerCase());
-	const has = (re) => names.some((n) => re.test(n));
+const DEFAULT_FILES = { contributing: /^contributing(\.|$)/, security: /^security(\.|$)/, conduct: /^code[_-]of[_-]conduct(\.|$)/ };
+const anyName = (names, re) => names.some((n) => re.test(n.toLowerCase()));
+
+// Pure: does this repo lack a file that its account's `.github` repository could supply?
+export const lacksDefaultFile = (names) => Object.values(DEFAULT_FILES).some((re) => !anyName(names, re));
+
+// The file names in the root and `.github/` of an account's `.github` repository; [] when it has none.
+export async function defaultFileNames(owner, json) {
+	const lists = await Promise.all(["", ".github"].map((dir) => json(`/repos/${owner}/.github/contents/${dir}`).catch(() => [])));
+	return lists.flatMap((l) => (Array.isArray(l) ? l : [])).filter((f) => f.type !== "dir").map((f) => f.name);
+}
+
+export function ossScore({ repo, rootNames = [], githubNames = [], defaultNames = [], summary }) {
+	const names = [...rootNames, ...githubNames];
+	const has = (re) => anyName(names, re);
+	const inherited = (id) => !has(DEFAULT_FILES[id]) && anyName(defaultNames, DEFAULT_FILES[id]);
 	const lic = repo.license && repo.license.spdx_id && repo.license.spdx_id !== "NOASSERTION";
 	const pass = {
 		license: Boolean(lic) || has(/^licen[sc]e(\.|$)/),
 		readme: has(/^readme(\.|$)/),
-		contributing: has(/^contributing(\.|$)/),
-		security: has(/^security(\.|$)/),
-		conduct: has(/^code[_-]of[_-]conduct(\.|$)/),
+		contributing: has(DEFAULT_FILES.contributing) || inherited("contributing"),
+		security: has(DEFAULT_FILES.security) || inherited("security"),
+		conduct: has(DEFAULT_FILES.conduct) || inherited("conduct"),
 		about: Boolean(repo.description) && (repo.topics ?? []).length > 0,
 		ci: summary.workflows.length > 0,
 		green: summary.workflows.length > 0 && summary.red === 0 && (summary.passRate ?? 0) >= 80,
 	};
-	const checks = OSS_CHECKS.map(([id, label, weight]) => ({ id, label, weight, pass: pass[id] }));
+	const checks = OSS_CHECKS.map(([id, label, weight]) => ({ id, label, weight, pass: pass[id], ...(id in DEFAULT_FILES && inherited(id) ? { inherited: true } : {}) }));
 	return { score: checks.reduce((n, c) => n + (c.pass ? c.weight : 0), 0), checks };
 }
 
@@ -260,7 +275,7 @@ export function totals(repos) {
 
 // Pure: GitHub's repo object, its runs (newest first), open PR count, root file names and the GEL result -> one repo row,
 // the same shape in the hourly snapshot and in a live scan.
-export function repoEntry({ repo, runs, openPRs, rootNames, githubNames = [], gel, now, pulls = null, northStar = null }) {
+export function repoEntry({ repo, runs, openPRs, rootNames, githubNames = [], defaultNames = [], gel, now, pulls = null, northStar = null }) {
 	const summary = summarizeRuns(runs, now);
 	return {
 		...(northStar ? { northStar } : {}),
@@ -274,7 +289,7 @@ export function repoEntry({ repo, runs, openPRs, rootNames, githubNames = [], ge
 		gel,
 		...(pulls ? { delivery: deliveryMetrics({ runs, pulls, now }) } : {}),
 		sdlc: sdlcFlags(rootNames, summary.workflows.length, gel.installed),
-		oss: ossScore({ repo, rootNames, githubNames, summary }),
+		oss: ossScore({ repo, rootNames, githubNames, defaultNames, summary }),
 	};
 }
 
@@ -304,7 +319,8 @@ export function runLiveGuards(files, guards, repo) {
 }
 
 // One repo, scanned now from a browser or any fetch: `json(path)` answers api.github.com, `text(url)` a raw file.
-// Four API calls, no token, so it fits the 60 requests an hour GitHub gives an anonymous address.
+// Six API calls, and two more when the repo lacks a file its account may supply. No token, so it has to fit the 60
+// requests an hour GitHub gives an anonymous address.
 // Returns a snapshot in the hourly file's shape (one repo, no history), with GEL's live guard results on the repo.
 export async function scanRepo(full, { json, text, guards, now = Date.now() }) {
 	const [owner, name] = full.split("/");
@@ -326,7 +342,8 @@ export async function scanRepo(full, { json, text, guards, now = Date.now() }) {
 	const results = runLiveGuards(files, guards, full);
 	const gel = { installed, live: true, runUrl: run?.html_url ?? null, at: run?.updated_at ?? null, lane: null, needsPerson: false, blocked: [], guards: results, checked: Object.keys(files).length };
 	const githubNames = (Array.isArray(gh) ? gh : []).map((f) => f.name);
-	const entry = repoEntry({ repo, runs, openPRs: pulls.length, rootNames, githubNames, gel, now });
+	const defaultNames = lacksDefaultFile([...rootNames, ...githubNames]) ? await defaultFileNames(owner, json) : [];
+	const entry = repoEntry({ repo, runs, openPRs: pulls.length, rootNames, githubNames, defaultNames, gel, now });
 	return { org: owner, repo: full, live: true, ownerType: "Repository", generatedAt: new Date(now).toISOString(), activeDays: ACTIVE_DAYS, skipped: 0, totals: totals([entry]), repos: [entry] };
 }
 
