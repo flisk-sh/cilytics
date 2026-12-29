@@ -219,7 +219,12 @@ test("the page and the action carry no fixed org, and load the Flisk bar and ana
 	assert.match(action, /scripts\/collect\.mjs/);
 });
 
-import { rankedWindow, mergeRankedRows } from "./collect.mjs";
+import { rankedWindow, mergeRankedRows, windowTurn } from "./collect.mjs";
+test("windowTurn follows the run number, so a 6-hourly timer skips no repos", () => {
+	assert.equal(windowTurn(Date.UTC(2026, 0, 1), "42"), 42);
+	assert.equal(windowTurn(7 * 3600000, undefined), 7);
+});
+
 test("rankedWindow rotates through the list and covers it in turn", () => {
 	const list = Array.from({ length: 10 }, (_, i) => `o/r${i}`);
 	assert.deepEqual(rankedWindow(list, 5, 20), [...list].sort());

@@ -139,9 +139,9 @@
       "target": 5
     },
     "when": {
-      "answer": "every hour, and each time someone asks whether CI is healthy",
+      "answer": "every 6 hours, and each time someone asks whether CI is healthy",
       "metric": "hours since the newest snapshot",
-      "target": 2,
+      "target": 7,
       "better": "lower"
     }
   }

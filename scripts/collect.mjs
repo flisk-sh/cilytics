@@ -356,10 +356,10 @@ export async function collectFeatured(list, now) {
 
 // A long list (Ranker's repos) cannot all be scanned in one run under the workflow token's hourly quota, so each run scans one
 // rotating window of `size` repos and keeps the other rows from the previous run. Pure: returns the repos to scan now.
-export function rankedWindow(list, hour, size) {
+export function rankedWindow(list, turn, size) {
 	const all = [...new Set(list)].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
 	if (all.length <= size) return all;
-	const start = (hour * size) % all.length;
+	const start = (turn * size) % all.length;
 	return Array.from({ length: size }, (_, i) => all[(start + i) % all.length]);
 }
 
@@ -371,11 +371,15 @@ export function mergeRankedRows(list, prevRows, newRows) {
 	return [...by.values()];
 }
 
+// Pure: which window a run takes. The workflow's run number moves one window a run, however often it runs; the clock is
+// for a run outside Actions.
+export const windowTurn = (now, run) => Number(run) || Math.floor(now / 3600000);
+
 export async function collectRanked(list, prevRows, now, size = 60) {
 	const guards = await loadGuards();
 	const text = async (url) => (await fetch(url)).text();
 	const fresh = [];
-	for (const full of rankedWindow(list, Math.floor(now / 3600000), size)) {
+	for (const full of rankedWindow(list, windowTurn(now, process.env.GITHUB_RUN_NUMBER), size)) {
 		try {
 			fresh.push({ ...featuredRow(await scanRepo(full, { json: gh, text, guards, now })), at: new Date(now).toISOString() });
 		} catch {}
